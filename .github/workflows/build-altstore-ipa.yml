@@ -1,0 +1,44 @@
+name: Build Unsigned IPA (AltStore)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+      - name: Xcode Select Version
+        uses: mobiledevops/xcode-select-version-action@a58204ef24b6e61857940e51c0e11b0368065b94
+        with:
+          xcode-select-version: '26.0'
+
+      - name: Resolve dependencies
+        run: xcodebuild -resolvePackageDependencies -workspace Thunderbird.xcworkspace -scheme Thunderbird
+
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -workspace Thunderbird.xcworkspace \
+            -scheme Thunderbird \
+            -sdk iphoneos \
+            -archivePath $RUNNER_TEMP/Thunderbird.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Create IPA from archive
+        run: |
+          mkdir -p $RUNNER_TEMP/Payload
+          cp -r $RUNNER_TEMP/Thunderbird.xcarchive/Products/Applications/*.app $RUNNER_TEMP/Payload/
+          cd $RUNNER_TEMP
+          zip -r Thunderbird.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: Thunderbird-Unsigned-IPA
+          path: ${{ runner.temp }}/Thunderbird.ipa
+          retention-days: 90
